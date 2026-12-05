@@ -22,6 +22,8 @@ public partial class MainForm : Form
 
     private readonly WallpaperManager _wallpaperManager;
 
+    private readonly Action<bool>? _syncStartupRegistration;
+
     private readonly ToolTip _toolTip = new()
     {
         AutoPopDelay = 10000,
@@ -47,16 +49,21 @@ public partial class MainForm : Form
     /// <see langword="true"/> to load settings without showing the main window.
     /// </param>
     public MainForm(bool startMinimized = false)
-        : this(startMinimized, new JsonAppSettingsStorage())
+        : this(startMinimized, new JsonAppSettingsStorage(),
+            syncStartupRegistration: CreateStartupRegistrationSync())
     {
     }
 
+    // syncStartupRegistration applies the saved startup preference at launch; null skips it so
+    // tests never touch the real startup registry key.
     internal MainForm(bool startMinimized, IAppSettingsStorage settingsStorage,
-        WallpaperManager? wallpaperManager = null, HotkeyService? hotkeyService = null)
+        WallpaperManager? wallpaperManager = null, HotkeyService? hotkeyService = null,
+        Action<bool>? syncStartupRegistration = null)
     {
         _appSettingsStorage = settingsStorage;
         _appSettings = _appSettingsStorage.Load();
         _wallpaperManager = wallpaperManager ?? CreateWallpaperManager(_appSettings.SelectedModeIndex);
+        _syncStartupRegistration = syncStartupRegistration;
 
         InitializeComponent();
 

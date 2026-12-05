@@ -27,6 +27,7 @@
 - 设置界面支持修改全局快捷键、切换模式和开机自启
 - 用户设置和快捷键保存在固定目录：C:\Users\<用户名>\AppData\Local\WallpaperSwitcher
 - 后续更新时，完全退出程序后替换新的 WallpaperSwitcher.exe 或完整包文件即可保留数据
+- 如果启用了开机自启，更新或移动程序后请手动运行一次新版本，程序会自动更新开机启动路径
 - 如需删除程序，请先从托盘退出，再删除 exe 或解压目录；如果不想保留设置，再删除上述用户数据目录
 
 多屏幕限制：
@@ -68,6 +69,7 @@ Tips:
 - Use Settings to customize global hotkeys, switching mode, and startup launch
 - User settings and hotkeys are stored in: C:\Users\<YourUsername>\AppData\Local\WallpaperSwitcher
 - To update later, fully exit the app and replace WallpaperSwitcher.exe or the full package files; your data will be kept
+- If Launch at startup is enabled, run the new version once after updating or moving the app so Windows starts it from the new location
 - To remove the app, exit it from the tray and delete the exe or extracted folder; delete the user data folder only if you do not want to keep settings
 
 Multi-monitor limitation:

@@ -30,7 +30,7 @@ Keep reusable behavior in Core and UI coordination in Desktop. Use `ModernTheme.
 
 ## Testing Guidelines
 
-Use NUnit `[Test]` and `[TestCase]`, with files named `<Type>Tests.cs` and methods such as `Load_WhenFileDoesNotExist_ReturnsDefaultSettings`. Cover changed behavior and failure paths. Isolate persistence tests in temporary directories and clean up afterward. Coverlet is available; no coverage threshold is enforced in CI. Manually verify affected WinForms, tray, and hotkey interactions on Windows.
+Use NUnit `[Test]` and `[TestCase]`, with files named `<Type>Tests.cs` and methods such as `Load_WhenFileDoesNotExist_ReturnsDefaultSettings`. Cover changed behavior and failure paths. Isolate persistence tests in temporary directories and clean up afterward. Coverlet is available; no coverage threshold is enforced in CI. Manually verify affected WinForms, tray, and hotkey interactions on Windows. Debug builds skip the launch-time startup registry update because they share user data with installed releases, so verify startup registration with a Release build and restore the `Run` entry afterward. Desktop tests must not pass the real startup registration delegate to `MainForm`.
 
 ## Commit & Pull Request Guidelines
 

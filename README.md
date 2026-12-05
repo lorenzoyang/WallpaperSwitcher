@@ -81,7 +81,7 @@ Settings and hotkeys are stored outside the app folder, so updating normally doe
 
 You can use **Settings** > **Check for Updates** to see whether a newer GitHub release is available. If an update exists, Wallpaper Switcher can open the release page for you.
 
-If you moved the executable to a new folder and enabled **Launch at startup**, disable and re-enable that option in **Settings** so Windows stores the new executable path.
+If **Launch at startup** is enabled, launch the new version once after updating or moving the app. Wallpaper Switcher then points the Windows startup entry to the new location; until you do, Windows keeps trying to start the old copy.
 
 ## Basic Usage
 
