@@ -14,6 +14,7 @@ public partial class MainForm
             return;
         }
 
+        ReconcileStartupRegistration();
         PopulateComponentsFromInitialSettings();
         ShowHotkeyLoadWarning(await _hotkeyService.LoadHotkeysAsync());
     }
@@ -25,8 +26,46 @@ public partial class MainForm
             return;
         }
 
+        ReconcileStartupRegistration();
         PopulateComponentsFromInitialSettings();
         ShowHotkeyLoadWarning(_hotkeyService.LoadHotkeys());
+    }
+
+    private static Action<bool>? CreateStartupRegistrationSync()
+    {
+#if DEBUG
+        // Debug builds share settings.json with the installed release, so they must not move its
+        // startup entry to the build output folder.
+        return null;
+#else
+        return enabled => Core.StartupManager.SetStartupEnabled(enabled);
+#endif
+    }
+
+    /// <summary>
+    /// Points the Windows startup entry at the running executable, or removes it, to match the
+    /// saved preference.
+    /// </summary>
+    /// <remarks>
+    /// Each portable release is extracted to a new folder, so an entry written by an older version
+    /// can point to an executable that no longer exists.
+    /// </remarks>
+    private void ReconcileStartupRegistration()
+    {
+        if (_syncStartupRegistration is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _syncStartupRegistration(_appSettings.LaunchAtStartup);
+        }
+        catch (Exception)
+        {
+            // Background maintenance must not block startup; the previous entry stays in place, and
+            // toggling the option in Settings still reports registration errors.
+        }
     }
 
     private static void ShowHotkeyLoadWarning(HotkeyLoadResult result)

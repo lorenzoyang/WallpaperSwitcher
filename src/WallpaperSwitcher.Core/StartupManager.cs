@@ -45,6 +45,11 @@ public static class StartupManager
     /// <summary>
     /// Enables or disables launch at Windows startup for the current user.
     /// </summary>
+    /// <remarks>
+    /// The registry is written only when the stored entry differs from the requested state, so this
+    /// can run at every launch to point an enabled entry at the running executable after the
+    /// portable app was moved or updated.
+    /// </remarks>
     /// <param name="enable">
     /// <see langword="true"/> to register the app for startup; <see langword="false"/> to remove it.
     /// </param>
@@ -52,30 +57,74 @@ public static class StartupManager
     /// <see langword="true"/> to add the <c>--minimized</c> startup argument.
     /// </param>
     /// <returns><see langword="true"/> when the requested registry update completes.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when enabling and the startup registry key or executable path cannot be resolved.
+    /// </exception>
     public static bool SetStartupEnabled(bool enable, bool startMinimized = true)
     {
-        return enable ? RegisterForStartup(startMinimized) : UnregisterFromStartup();
+        if (enable)
+        {
+            WriteRunValueIfChanged(RegistryKeyPath, ApplicationName,
+                BuildStartupCommand(ExecutablePath, startMinimized));
+        }
+        else
+        {
+            DeleteRunValueIfPresent(RegistryKeyPath, ApplicationName);
+        }
+
+        return true;
     }
 
     /// <summary>
-    /// Writes the startup command to the current user's Run registry key.
+    /// Writes a startup command unless the current user's registry key already stores it.
     /// </summary>
-    /// <param name="startMinimized">Whether Windows should launch the app minimized to the tray.</param>
-    /// <returns><see langword="true"/> when registration succeeds.</returns>
-    /// <exception cref="InvalidOperationException">
-    /// Thrown when the startup registry key or executable path cannot be resolved.
-    /// </exception>
-    private static bool RegisterForStartup(bool startMinimized = true)
+    /// <param name="registryKeyPath">The key path under <c>HKEY_CURRENT_USER</c>.</param>
+    /// <param name="valueName">The registry value name to write.</param>
+    /// <param name="command">The command line Windows should run at sign-in.</param>
+    /// <returns><see langword="true"/> when the registry value was written.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when the registry key does not exist.</exception>
+    internal static bool WriteRunValueIfChanged(string registryKeyPath, string valueName, string command)
     {
-        using var key = Registry.CurrentUser.OpenSubKey(RegistryKeyPath, true);
-        if (key == null)
+        // Compare through a read-only handle so an unchanged entry never needs write access.
+        using (var readKey = OpenExistingKey(registryKeyPath, writable: false))
         {
-            throw new InvalidOperationException("Unable to access Windows startup registry key");
+            if (readKey.GetValue(valueName) is string current &&
+                string.Equals(current, command, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
         }
 
-        key.SetValue(ApplicationName, BuildStartupCommand(ExecutablePath, startMinimized));
-
+        using var key = OpenExistingKey(registryKeyPath, writable: true);
+        key.SetValue(valueName, command);
         return true;
+    }
+
+    /// <summary>
+    /// Removes a startup command when the current user's registry key stores one.
+    /// </summary>
+    /// <param name="registryKeyPath">The key path under <c>HKEY_CURRENT_USER</c>.</param>
+    /// <param name="valueName">The registry value name to remove.</param>
+    /// <returns><see langword="true"/> when the registry value was removed.</returns>
+    internal static bool DeleteRunValueIfPresent(string registryKeyPath, string valueName)
+    {
+        using (var readKey = Registry.CurrentUser.OpenSubKey(registryKeyPath))
+        {
+            if (readKey?.GetValue(valueName) is null)
+            {
+                return false;
+            }
+        }
+
+        using var key = OpenExistingKey(registryKeyPath, writable: true);
+        key.DeleteValue(valueName, throwOnMissingValue: false);
+        return true;
+    }
+
+    private static RegistryKey OpenExistingKey(string registryKeyPath, bool writable)
+    {
+        return Registry.CurrentUser.OpenSubKey(registryKeyPath, writable)
+               ?? throw new InvalidOperationException("Unable to access Windows startup registry key");
     }
 
     /// <summary>
@@ -88,16 +137,5 @@ public static class StartupManager
     {
         var command = $"\"{executablePath}\"";
         return startMinimized ? $"{command} --minimized" : command;
-    }
-
-    /// <summary>
-    /// Removes the startup command from the current user's Run registry key.
-    /// </summary>
-    /// <returns><see langword="true"/> after the value has been removed or was already absent.</returns>
-    private static bool UnregisterFromStartup()
-    {
-        using var key = Registry.CurrentUser.OpenSubKey(RegistryKeyPath, true);
-        key?.DeleteValue(ApplicationName, false);
-        return true;
     }
 }

@@ -90,17 +90,51 @@ public class MainFormTests
         Assert.That(_settings.Load().WallpaperFolders, Is.EqualTo(new[] { _second }));
     }
 
-    private TestMainForm OpenForm(WallpaperManager manager, out HotkeyService hotkeys)
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Startup_ReconcilesStartupRegistrationWithSavedPreference(bool launchAtStartup)
     {
-        hotkeys = new HotkeyService(new TestRegistrar(), _hotkeys);
-        return new TestMainForm(_settings, manager, hotkeys);
+        var settings = _settings.Load();
+        settings.LaunchAtStartup = launchAtStartup;
+        _settings.Save(settings);
+        var requests = new List<bool>();
+
+        using var form = OpenForm(new RecordingWallpaperManager(), out _, requests.Add);
+        form.RaiseLoad();
+
+        Assert.That(requests, Is.EqualTo(new[] { launchAtStartup }));
     }
 
-    private sealed class TestMainForm(IAppSettingsStorage settings, WallpaperManager manager, HotkeyService hotkeys)
-        : MainForm(true, settings, manager, hotkeys)
+    [Test]
+    public void Startup_WhenStartupRegistrationFails_StillLoadsSettings()
+    {
+        using var form = OpenForm(new RecordingWallpaperManager(), out _,
+            _ => throw new UnauthorizedAccessException("Blocked by security software."));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(form.Folders.Items.Cast<string>(), Is.EqualTo(new[] { _first, _second }));
+            Assert.That(form.Folders.SelectedItem, Is.EqualTo(_first));
+        }
+    }
+
+    private TestMainForm OpenForm(WallpaperManager manager, out HotkeyService hotkeys,
+        Action<bool>? syncStartupRegistration = null)
+    {
+        hotkeys = new HotkeyService(new TestRegistrar(), _hotkeys);
+        return new TestMainForm(_settings, manager, hotkeys, syncStartupRegistration);
+    }
+
+    private sealed class TestMainForm(
+        IAppSettingsStorage settings,
+        WallpaperManager manager,
+        HotkeyService hotkeys,
+        Action<bool>? syncStartupRegistration)
+        : MainForm(true, settings, manager, hotkeys, syncStartupRegistration)
     {
         public ComboBox Folders => (ComboBox)Controls.Find("currentFolderComboBox", true).Single();
         public Button NextButton => (Button)Controls.Find("nextWallpaperButton", true).Single();
+        public void RaiseLoad() => OnLoad(EventArgs.Empty);
         public void SaveOnExit() => OnFormClosing(new FormClosingEventArgs(CloseReason.ApplicationExitCall, false));
 
         public void DispatchHotkey(int id)
